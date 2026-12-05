@@ -1,6 +1,9 @@
 {
   "version": "1.1.0",
   "intent_tools": {
+    "FONT_SET": ["FONT_SET"],
+    "FONT_INCREASE": ["FONT_INCREASE"],
+    "FONT_DECREASE": ["FONT_DECREASE"],
     "REMOVE_SKILL": ["library.remove"],
     "ADD_SKILL": [
       "library.add"

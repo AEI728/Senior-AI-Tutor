@@ -2787,15 +2787,14 @@
 .reference-ui .page.practice-hub {
   padding-top: 14px;
 }
-.reference-ui.on-recommendation > .topbar,
-.reference-ui.on-recommendation > .bottom-nav {
+.reference-ui.on-recommendation > .topbar {
   display: none;
 }
 .reference-ui.on-recommendation .main {
   min-height: 100dvh;
 }
 .reference-ui .recommendation-only {
-  height: 100dvh;
+  height: calc(100dvh - 84px);
   display: flex;
   flex-direction: column;
   background: #121613;
@@ -3430,6 +3429,9 @@
   gap: 14px;
   padding: 18px 18px 100px;
 }
+.reference-ui .my-share-tabs { display: flex; gap: 12px; padding: 12px 18px 0; }
+.reference-ui .my-share-tabs button { flex: 1; min-height: 48px; padding: 8px; border-radius: 12px; background: #eae5dc; color: #2f4942; font-size: calc(17px * var(--font-scale, 1)); }
+.reference-ui .my-share-tabs button[aria-pressed="true"] { background: #2f4942; color: #fff; }
 .reference-ui .my-work-card {
   display: block;
   min-width: 0;

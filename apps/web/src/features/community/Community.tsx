@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { skillMeta, cleanTitle } from "../learning/skillCatalog";
 import { useLearning } from "../learning/LearningProvider";
+import { skillArt } from "../learning/skillArtwork";
 
 export function SharePage() {
   const { user } = useLearning();
@@ -35,10 +36,11 @@ export function Community({
     [mine, setMine] = useState(false),
     [compose, setCompose] = useState(false),
     [queue, setQueue] = useState<any[]>([]);
+  const [mySection, setMySection] = useState<"works" | "saved">("works");
   const [selected, setSelected] = useState<any>(null);
   useEffect(() => {
     setSelected(null);
-  }, [mine]);
+  }, [mine, mySection]);
   useEffect(() => {
     if (!selected) return;
     const previous = document.body.style.overflow;
@@ -68,8 +70,9 @@ export function Community({
   async function load(own = mine) {
     try {
       const current = ++loadGeneration.current;
+      setItems([]);
       const result = await api(
-        "/community/works?mine=" + own + "&examples=true",
+        own && mySection === "saved" ? "/community/saved" : "/community/works?mine=" + own + "&examples=true",
       );
       if (current !== loadGeneration.current) return;
       setItems(result.items);
@@ -80,7 +83,7 @@ export function Community({
   }
   useEffect(() => {
     void load();
-  }, [mine, user?.is_admin]);
+  }, [mine, mySection, user?.is_admin]);
 
   useEffect(() => {
     if (compose) {
@@ -148,6 +151,15 @@ export function Community({
     } catch (e) {
       setNotice(friendly(e));
     }
+  }
+  async function unsave(work: any) {
+    try {
+      const path = "/community/threads/" + encodeURIComponent((work.is_example ? "example:" : "work:") + work.id);
+      const state = await api(path);
+      await api(path + "/reaction", "PUT", { liked: state.liked, saved: false });
+      setSelected(null);
+      await load();
+    } catch (e) { setNotice(friendly(e)); }
   }
   async function report(id: string) {
     try {
@@ -225,7 +237,7 @@ export function Community({
   }, [reels, items, courses, mine]);
   const visible = items.filter(
     (w) =>
-      (mine ? w.is_mine && !w.is_example : w.state === "APPROVED") &&
+      (mine ? mySection === "saved" || (w.is_mine && !w.is_example) : w.state === "APPROVED") &&
       (!skillId || w.course_id === skillMeta[skillId]?.course),
   );
   return (
@@ -235,7 +247,7 @@ export function Community({
         (mine ? " mine-gallery" : "")
       }
     >
-      {mine && !selected && !compose && (
+      {mine && mySection === "works" && !selected && !compose && (
         <div className="share-header">
           <button
             className="upload-button"
@@ -257,13 +269,17 @@ export function Community({
           我的
         </button>
       </div>
+      {mine && <div className="my-share-tabs" role="group" aria-label="我的内容">
+        <button aria-pressed={mySection === "works"} onClick={() => setMySection("works")}>我的作品</button>
+        <button aria-pressed={mySection === "saved"} onClick={() => setMySection("saved")}>我的收藏</button>
+      </div>}
       {notice && !compose && (
         <p role="status" className="notice">
           {notice}
         </p>
       )}
       {mine ? (
-        <section className="my-work-grid" aria-label="我的历史作品">
+        <section className="my-work-grid" aria-label={mySection === "saved" ? "我的收藏列表" : "我的历史作品"}>
           {visible.map((w) => (
             <button
               className="my-work-card"
@@ -274,7 +290,7 @@ export function Community({
               <GalleryCover work={w} />
               <strong>{w.title}</strong>
               <span>
-                {
+                {mySection === "saved" ? "已收藏" :
                   { PENDING: "待审核", APPROVED: "已发布", REJECTED: "未通过" }[
                     w.state as string
                   ]
@@ -347,7 +363,7 @@ export function Community({
         >
           <button
             className="work-back"
-            aria-label="返回我的作品"
+            aria-label={mySection === "saved" ? "返回我的收藏" : "返回我的作品"}
             onClick={() => setSelected(null)}
           >
             <ArrowLeft size={27} />
@@ -362,10 +378,11 @@ export function Community({
             <p>{selected.description}</p>
             <button
               onClick={() => {
-                void remove(selected.id).then(() => setSelected(null));
+                if (mySection === "saved") void unsave(selected);
+                else void remove(selected.id).then(() => setSelected(null));
               }}
             >
-              删除作品
+              {mySection === "saved" ? "取消收藏" : "删除作品"}
             </button>
           </div>
         </div>
@@ -375,8 +392,8 @@ export function Community({
       )}
       {mine && !visible.length && (
         <div className="empty-library">
-          <Upload size={24} />
-          <strong>暂无作品</strong>
+          {mySection === "saved" ? <Bookmark size={24} /> : <Upload size={24} />}
+          <strong>{mySection === "saved" ? "暂无收藏" : "暂无作品"}</strong>
         </div>
       )}
       {compose && (
@@ -518,7 +535,7 @@ function GalleryCover({ work }: { work: any }) {
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (!near || (!work.video_available && !work.image_available)) return;
+    if (!near || work.is_example || (!work.video_available && !work.image_available)) return;
     let value = "";
     const c = new AbortController();
     fetch("/api/v1/community/works/" + work.id + "/thumbnail", {
@@ -540,11 +557,11 @@ function GalleryCover({ work }: { work: any }) {
       c.abort();
       if (value) URL.revokeObjectURL(value);
     };
-  }, [near, work.id, work.video_available, work.image_available]);
+  }, [near, work.id, work.video_available, work.image_available, work.is_example]);
   return (
     <div className="my-work-cover" ref={holder}>
-      {url ? (
-        <img src={url} alt="" />
+      {url || (work.is_example && skillArt[work.skill_id]?.image) ? (
+        <img src={url || skillArt[work.skill_id]?.image} alt="" />
       ) : work.video_available ? (
         <Video size={34} />
       ) : (

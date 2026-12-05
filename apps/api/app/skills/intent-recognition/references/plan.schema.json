@@ -21,7 +21,10 @@
         "RESUME_PLAYER",
         "RECOMMEND_COURSE",
         "CHAT",
-        "STOP"
+        "STOP",
+        "FONT_INCREASE",
+        "FONT_DECREASE",
+        "FONT_SET"
       ],
       "title": "Intent",
       "type": "string"
@@ -53,12 +56,31 @@
         }
       ],
       "title": "Course Id"
+    },
+    "font_level": {
+      "anyOf": [
+        {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Font Level"
     }
   },
   "required": [
     "intent",
     "skill_id",
-    "course_id"
+    "course_id",
+    "font_level"
   ],
   "title": "Plan",
   "type": "object"

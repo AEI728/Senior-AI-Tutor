@@ -1,5 +1,5 @@
 import { Assistant } from "../features/assistant/Assistant";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   Route,
@@ -43,6 +43,7 @@ export function App() {
   });
   const location = useLocation(),
     navigate = useNavigate();
+  const currentFontLevel = useRef(fontLevel);
   async function initialize() {
     setLoading(true);
     setError("");
@@ -65,8 +66,10 @@ export function App() {
   }, [location.pathname]);
   function resize(next: number) {
     const value = Math.max(0, Math.min(4, next));
+    currentFontLevel.current = value;
     setFontLevel(value);
     localStorage.setItem("xiaoban-font-level", String(value));
+    return value;
   }
   async function resetView() {
     stopAudio();
@@ -178,9 +181,7 @@ export function App() {
               />
             </Routes>
           </main>
-          {!location.pathname.startsWith("/recommend/") && (
-            <Assistant user={user} />
-          )}
+          <Assistant user={user} onFontChange={(delta, target) => resize(target ?? currentFontLevel.current + delta)} />
           <nav className="bottom-nav" aria-label="主要导航">
             <Link className={location.pathname === "/" ? "active" : ""} to="/">
               <Home />

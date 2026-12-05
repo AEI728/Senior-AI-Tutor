@@ -7,11 +7,12 @@ import { audioReport } from "../voice/diagnostics";
 import { sayLocal } from "../voice/media";
 import { readPageContext } from "./pageContext";
 
-function AssistantConversation({ user, voiceControl, onVoiceActive, onWaitingChange }: {
+function AssistantConversation({ user, voiceControl, onVoiceActive, onWaitingChange, onFontChange }: {
   user: any;
   voiceControl?: MutableRefObject<VoiceControl | null>;
   onVoiceActive?: (active: boolean) => void;
   onWaitingChange?: (waiting: boolean) => void;
+  onFontChange: (delta: number, target?: number) => number;
 }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -96,8 +97,17 @@ function AssistantConversation({ user, voiceControl, onVoiceActive, onWaitingCha
       for (const action of r.ui_actions) {
         if (!valid()) return;
         let applied = false;
+        let fontLevel: number | undefined;
         try {
-          if (
+          if (action.type === "FONT_SET") {
+            const target = action.payload.font_level;
+            if (!Number.isInteger(target) || target < 0 || target > 4) throw new Error("INVALID_FONT_LEVEL");
+            fontLevel = onFontChange(0, target);
+            applied = fontLevel === target;
+          } else if (action.type === "FONT_INCREASE" || action.type === "FONT_DECREASE") {
+            fontLevel = onFontChange(action.type === "FONT_INCREASE" ? 1 : -1);
+            applied = true;
+          } else if (
             action.type === "OPEN_LESSON" &&
             typeof action.payload.course_id === "string"
           ) {
@@ -174,6 +184,7 @@ function AssistantConversation({ user, voiceControl, onVoiceActive, onWaitingCha
             r = await api("/agent/ui-actions/" + action.id + "/ack", "POST", {
               result: applied ? "applied" : "failed",
               error_code: applied ? null : "PAGE_LOAD_FAILED",
+              font_level: fontLevel,
             });
         }
       }
@@ -227,7 +238,7 @@ function AssistantConversation({ user, voiceControl, onVoiceActive, onWaitingCha
     );
 }
 
-export function Assistant({ user }: { user: any }) {
+export function Assistant({ user, onFontChange }: { user: any; onFontChange: (delta: number, target?: number) => number }) {
   const [active, setActive] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [holding, setHolding] = useState(false);
@@ -321,6 +332,7 @@ export function Assistant({ user }: { user: any }) {
         voiceControl={control}
         onVoiceActive={setActive}
         onWaitingChange={setWaiting}
+        onFontChange={onFontChange}
       />
     </aside>
   );

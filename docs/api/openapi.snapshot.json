@@ -16,6 +16,19 @@
             ],
             "title": "Error Code"
           },
+          "font_level": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Font Level"
+          },
           "result": {
             "enum": [
               "applied",
@@ -1414,6 +1427,27 @@
           }
         ],
         "summary": "Moderate"
+      }
+    },
+    "/api/v1/community/saved": {
+      "get": {
+        "operationId": "saved_works_api_v1_community_saved_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Saved Works"
       }
     },
     "/api/v1/community/threads/{target}": {

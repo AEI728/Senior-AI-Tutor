@@ -410,6 +410,39 @@ def thread_target(db, user, target):
     return target
 
 
+@router.get("/community/saved")
+def saved_works(user=Depends(current_user), db=Depends(database)):
+    items = []
+    for reaction in db.scalars(select(FeedReaction).where(
+        FeedReaction.user_id == user.id, FeedReaction.saved.is_(True),
+    ).order_by(FeedReaction.target)):
+        kind, _, key = reaction.target.partition(":")
+        if kind == "example":
+            try:
+                item = get_example(key)
+            except HTTPException as error:
+                if error.status_code != 404:
+                    raise
+                continue
+            items.append({**item, "saved": True})
+        elif kind == "work":
+            try:
+                work = visible_work(db, user, key)
+            except HTTPException as error:
+                if error.status_code != 404:
+                    raise
+                continue
+            course = db.get(Course, work.course_id)
+            if course:
+                items.append({
+                    **serialize(work), "skill_id": course.skill_id,
+                    "is_mine": work.user_id == user.id, "saved": True,
+                    "image_available": bool(db.get(WorkMedia, key)),
+                    "video_available": bool(db.get(WorkVideo, key)),
+                })
+    return {"items": items}
+
+
 class ReactionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     liked: bool

@@ -22,6 +22,26 @@ SKILL_ALIASES = {
 
 def learning_rule(message, context, pending=None):
     """Reliable negative commands and deictic references, before any model writes."""
+    font_followup = pending and pending.get("intent") == "FONT_SET" and re.fullmatch(r"[\d一二三四五六七八九十百零百分之%％\s。]+", message)
+    if any(w in message for w in ("字体", "字号", "字大", "字小")) or font_followup:
+        if any(w in message for w in ("不要", "不用", "别", "不想")):
+            return Plan(intent="UNKNOWN", skill_id=None, course_id=None)
+        numbers = re.findall(r"(?<!\d)\d+(?!\d)", message)
+        numeric_text = message.replace("百分之", "")
+        for word in ("一点", "一级", "一档", "一号"):
+            numeric_text = numeric_text.replace(word, "")
+        chinese_numbers = re.findall(r"[一二三四五六七八九十百零]+", numeric_text)
+        chinese = {"一百四十": 140, "一百三十": 130, "一百二十": 120, "一百一十": 110, "一百": 100, "百": 100}.get(chinese_numbers[-1]) if chinese_numbers else None
+        if numbers or chinese_numbers or any(w in message for w in ("默认", "原始", "恢复", "调到", "调整到", "设为")):
+            percent = int(numbers[-1]) if numbers else chinese
+            if percent is None and any(w in message for w in ("默认", "原始")):
+                percent = 100
+            level = (percent - 100) // 10 if percent is not None and percent in (100, 110, 120, 130, 140) else None
+            return Plan.model_validate({"intent": "FONT_SET", "skill_id": None, "course_id": None, "font_level": level})
+        if any(w in message for w in ("放大", "大一点", "太小", "调大", "变大")):
+            return Plan(intent="FONT_INCREASE", skill_id=None, course_id=None)
+        if any(w in message for w in ("缩小", "小一点", "太大", "调小", "变小")):
+            return Plan(intent="FONT_DECREASE", skill_id=None, course_id=None)
     targets = [sid for sid, aliases in SKILL_ALIASES.items() if any(a in message for a in aliases)]
     deictic = any(w in message for w in ("这个", "这门", "这项", "这种", "这节"))
     negative = bool(re.search(r"(?:不想|不再|不要|不打算).{0,4}[学练]|不学|移除|退出学习|取消学习|停止学习|删掉|删除", message))

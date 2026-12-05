@@ -710,6 +710,11 @@ def agent_turn(body: TurnInput, user=Depends(current_user), db=Depends(database)
             intent = plan.intent
             actions = []
             budget = Budget()
+            if intent == "FONT_SET" and plan.font_level is None:
+                result = response_for(db, user, turn, "字号支持100%、110%、120%、130%、140%，您想调到多少？", intent, "WAITING_USER")
+                result["pending_clarification"] = {"intent": "FONT_SET"}
+                turn.response = dict(result)
+                return result
             if intent in ("ADD_SKILL", "ADD_SKILL_AND_OPEN_LESSON"):
                 if not plan.skill_id or not db.get(Skill, plan.skill_id):
                     return response_for(
@@ -816,6 +821,9 @@ def agent_turn(body: TurnInput, user=Depends(current_user), db=Depends(database)
                 "ADD_SKILL_AND_OPEN_LESSON",
                 "CONTINUE_LESSON",
                 "START_PRACTICE",
+                "FONT_INCREASE",
+                "FONT_DECREASE",
+                "FONT_SET",
             ):
                 selected_course = None
                 if intent == "CONTINUE_LESSON":
@@ -877,6 +885,10 @@ def agent_turn(body: TurnInput, user=Depends(current_user), db=Depends(database)
                 if intent == "START_PRACTICE":
                     payload = {"page": "practice"}
                     action_type = "OPEN_PAGE"
+                if intent in ("FONT_INCREASE", "FONT_DECREASE", "FONT_SET"):
+                    action_type, payload = intent, {}
+                    if intent == "FONT_SET":
+                        payload = {"font_level": plan.font_level}
                 budget.check(action_type)
                 require_tool(intent, action_type)
                 a = Action(
@@ -985,9 +997,13 @@ def ack(aid: str, body: Ack, user=Depends(current_user), db=Depends(database)):
     expire_actions(db, turn)
     if a.state != "PENDING":
         return turn.response
-    a.state = "APPLIED" if body.result == "applied" else "FAILED"
+    font_action = a.action_type in ("FONT_INCREASE", "FONT_DECREASE", "FONT_SET")
+    applied = body.result == "applied" and (not font_action or body.font_level is not None)
+    if a.action_type == "FONT_SET" and body.font_level != a.payload.get("font_level"):
+        applied = False
+    a.state = "APPLIED" if applied else "FAILED"
     completed = turn.response.get("completed_steps", [])
-    if body.result == "applied":
+    if applied:
         reply = {"PAUSE_PLAYER": "视频已暂停。", "RESUME_PLAYER": "视频已继续播放。"}.get(a.action_type) or (
             "课程已经打开。"
             if a.action_type == "OPEN_LESSON"
@@ -1006,9 +1022,16 @@ def ack(aid: str, body: Ack, user=Depends(current_user), db=Depends(database)):
             )
         )
         state = "SUCCEEDED"
+        if font_action:
+            assert body.font_level is not None
+            reply = f"字号已调整为{100 + body.font_level * 10}%。"
+            if body.font_level == 4:
+                reply += "已到最大字号。"
+            elif body.font_level == 0:
+                reply += "已到最小字号。"
     else:
         mark_skill(turn, "failure-recovery")
-        reply = partial_text(db, completed) + template("page_failed")
+        reply = "字号暂时没有调整成功，请再试一次。" if font_action else partial_text(db, completed) + template("page_failed")
         state = "PARTIAL" if completed else "FAILED"
     return response_for(db, user, turn, reply, turn.response["intent"], state, completed=completed)
 

@@ -24,7 +24,15 @@ class TurnInput(Strict):
     practice_session_id: str | None = None
 
 
+def strict_plan_schema(schema):
+    # Model tool calls must include nullable fields; internal rules can use defaults.
+    schema["required"] = list(schema["properties"])
+    for field in schema["properties"].values():
+        field.pop("default", None)
+
+
 class Plan(Strict):
+    model_config = ConfigDict(extra="forbid", json_schema_extra=strict_plan_schema)
     intent: Literal[
         "ADD_SKILL",
         "REMOVE_SKILL",
@@ -45,9 +53,13 @@ class Plan(Strict):
         "RECOMMEND_COURSE",
         "CHAT",
         "STOP",
+        "FONT_INCREASE",
+        "FONT_DECREASE",
+        "FONT_SET",
     ]
     skill_id: Literal["home-gardening", "calligraphy", "photography", "music"] | None
     course_id: str | None
+    font_level: Literal[0, 1, 2, 3, 4] | None = None
 
 
 class TutorDecision(Strict):
@@ -85,6 +97,7 @@ class Command(Strict):
 
 class Ack(Strict):
     result: Literal["applied", "failed"]
+    font_level: int | None = Field(default=None, ge=0, le=4)
     error_code: str | None = Field(default=None, max_length=80)
 
 
